@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bluethroat Immigration — WhatsApp → CRM Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --wa:#25D366;--wa-dark:#075E54;--wa-teal:#128C7E;--wa-bubble:#DCF8C6;
+  --blue:#1A56DB;--blue-bg:#EBF5FF;--blue-light:#E8F4FF;
+  --green:#10B981;--green-bg:#ECFDF5;
+  --orange:#F59E0B;--orange-bg:#FFFBEB;
+  --red:#EF4444;--red-bg:#FEF2F2;
+  --purple:#7C3AED;--purple-bg:#F5F3FF;
+  --ink:#0A0A0A;--ink2:#3F3F3F;--ink3:#6B6B6B;--ink4:#A3A3A3;
+  --bg:#F0EFE9;--surface:#FFFFFF;--surface2:#F7F6F2;--border:#E2E1DB;
+  --radius:14px;--radius-sm:9px;
+}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+
+/* TOP BAR */
+.topbar{background:var(--ink);padding:11px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.brand{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:white;display:flex;align-items:center;gap:10px}
+.live-badge{font-size:10px;background:rgba(37,211,102,0.2);border:1px solid rgba(37,211,102,0.4);border-radius:100px;padding:2px 10px;color:#7EE8A2;font-weight:500;font-family:'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;gap:5px}
+.live-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--wa);display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.topbar-right{font-size:11px;color:rgba(255,255,255,0.4)}
+
+/* STAGE BAR */
+.stages{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:stretch;overflow-x:auto;gap:0}
+.stage{display:flex;align-items:center;gap:6px;padding:10px 14px;font-size:10.5px;font-weight:600;color:var(--ink4);white-space:nowrap;border-bottom:2px solid transparent;transition:all 0.4s}
+.stage.active{color:var(--blue);border-bottom-color:var(--blue)}
+.stage.done{color:var(--green);border-bottom-color:var(--green)}
+.sdot{width:17px;height:17px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;transition:all 0.4s}
+.stage.done .sdot{background:var(--green);border-color:var(--green);color:white}
+.stage.active .sdot{background:var(--blue);border-color:var(--blue);color:white}
+
+/* VIEW TABS */
+.view-tabs{background:var(--surface2);border-bottom:1px solid var(--border);padding:0 28px;display:flex;gap:0}
+.vtab{padding:9px 20px;font-size:12px;font-weight:600;color:var(--ink4);border-bottom:2px solid transparent;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px}
+.vtab.active{color:var(--ink);border-bottom-color:var(--ink)}
+.vtab .notif{background:var(--red);color:white;border-radius:100px;font-size:9px;font-weight:700;padding:1px 6px;display:none}
+.vtab .notif.show{display:inline-block;animation:popIn 0.3s ease}
+@keyframes popIn{0%{transform:scale(0)}100%{transform:scale(1)}}
+
+/* VIEWS */
+.view{display:none}.view.active{display:block}
+
+/* ===== BOT VIEW ===== */
+.bot-layout{display:grid;grid-template-columns:290px 1fr 270px;gap:18px;padding:20px 28px;max-width:1350px;margin:0 auto;align-items:start}
+
+/* WhatsApp */
+.wa-frame{background:#e5ddd5;border-radius:18px;overflow:hidden;border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,0.09)}
+.wa-head{background:var(--wa-dark);padding:10px 12px;display:flex;align-items:center;gap:9px}
+.wa-av{width:34px;height:34px;border-radius:50%;background:var(--wa-teal);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:white;flex-shrink:0}
+.wa-hn .n{font-size:12px;font-weight:600;color:white}
+.wa-hn .s{font-size:10px;color:rgba(255,255,255,0.6)}
+.wa-body{padding:10px 8px;min-height:460px;max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;background:#e5ddd5}
+.wa-body::-webkit-scrollbar{width:3px}
+.wa-body::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.15);border-radius:2px}
+.msg{border-radius:8px;padding:7px 10px;max-width:90%;font-size:12px;line-height:1.55;opacity:0;transform:translateY(6px);transition:all 0.35s ease}
+.msg.show{opacity:1;transform:translateY(0)}
+.msg.in{background:white;align-self:flex-start;color:#111;border-radius:0 8px 8px 8px}
+.msg.bot{background:var(--wa-bubble);align-self:flex-end;color:#111;border-radius:8px 0 8px 8px}
+.msg .mt{font-size:9px;color:#888;text-align:right;margin-top:2px}
+.msg.bot .mt{color:#555}
+.qbtns{display:flex;flex-wrap:wrap;gap:5px;padding:3px 8px;align-self:flex-end}
+.qb{background:white;border:1px solid var(--wa);color:var(--wa-dark);border-radius:100px;padding:4px 10px;font-size:11px;opacity:0;transform:translateY(4px);transition:all 0.3s}
+.qb.show{opacity:1;transform:translateY(0)}
+.typing{display:flex;align-items:center;gap:4px;padding:8px 12px;background:white;border-radius:0 8px 8px 8px;width:fit-content;opacity:0;transition:opacity 0.3s;align-self:flex-start}
+.typing.show{opacity:1}
+.typing span{width:6px;height:6px;border-radius:50%;background:#aaa;animation:typ 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes typ{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}}
+
+/* MIDDLE SYS */
+.sys-col{display:flex;flex-direction:column;gap:10px}
+.ptitle{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--ink4);margin-bottom:2px}
+.lcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;opacity:0;transform:translateY(8px);transition:all 0.4s}
+.lcard.show{opacity:1;transform:translateY(0)}
+.lhead{padding:9px 13px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.lic{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.lic.blue{background:var(--blue-bg)}.lic.green{background:var(--green-bg)}.lic.orange{background:var(--orange-bg)}.lic.purple{background:var(--purple-bg)}
+.lt{font-size:12px;font-weight:600;color:var(--ink)}.ls{font-size:10px;color:var(--ink4);margin-top:1px}
+.lbadge{margin-left:auto;font-size:10px;font-weight:600;padding:2px 8px;border-radius:100px}
+.lbadge.pending{background:var(--orange-bg);color:#92400E}
+.lbadge.ok{background:var(--green-bg);color:#065F46}
+.lbadge.hot{background:var(--red-bg);color:#991B1B}
+.lbody{padding:11px 13px}
+
+/* Narration box */
+.narr{background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 7px 7px 0;padding:8px 11px;font-size:11.5px;color:var(--ink2);line-height:1.6;margin-bottom:8px;opacity:0;transition:opacity 0.4s}
+.narr.show{opacity:1}
+.narr strong{color:var(--blue)}
+
+/* Fields grid */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.fi{background:var(--surface2);border-radius:6px;padding:5px 8px}
+.fk{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink4);margin-bottom:2px}
+.fv{font-size:11.5px;font-weight:500;color:var(--ink);font-family:'IBM Plex Mono',monospace}
+.fv.empty{color:var(--ink4);font-family:'Plus Jakarta Sans',sans-serif;font-size:10.5px;font-style:italic;font-weight:400}
+
+/* Code box */
+.cbox{background:#1A1A1A;border-radius:7px;padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;line-height:1.7;color:#cdd6f4;overflow-x:auto}
+.kw{color:#cba6f7}.str{color:#a6e3a1}.key{color:#89b4fa}.cmt{color:#585b70}.num{color:#fab387}.ok2{color:#a6e3a1}.err{color:#f38ba8}
+
+/* Decision */
+.dec{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.dopt{border-radius:8px;padding:8px 10px;text-align:center;font-size:11px;font-weight:600;border:1.5px solid transparent;opacity:0.2;transition:all 0.3s}
+.dopt.active{opacity:1}
+.dopt.yes{background:var(--green-bg);color:#065F46;border-color:var(--green)}
+.dopt.no{background:var(--red-bg);color:#991B1B;border-color:var(--red)}
+
+/* RIGHT CRM mini */
+.crm-mini{display:flex;flex-direction:column;gap:10px}
+.crm-frame{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;opacity:0;transform:translateX(8px);transition:all 0.5s}
+.crm-frame.show{opacity:1;transform:translateX(0)}
+.crm-bar{background:var(--ink);padding:7px 11px;display:flex;align-items:center;gap:7px}
+.crm-bar .dots{display:flex;gap:4px}
+.crm-bar .dots span{width:7px;height:7px;border-radius:50%}
+.crm-bar-t{font-size:10px;color:rgba(255,255,255,0.55);margin-left:2px}
+.crm-ph{background:var(--surface2);padding:7px 11px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:5px}
+.crm-ph::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.opp{margin:8px;background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:8px;padding:9px 10px;opacity:0;transform:scale(0.95);transition:all 0.4s}
+.opp.show{opacity:1;transform:scale(1)}
+.onn{font-size:12px;font-weight:600;color:var(--ink);margin-bottom:5px}
+.or{display:flex;gap:5px;font-size:10.5px;color:var(--ink3);margin-bottom:2px;align-items:flex-start}
+.or .ol{font-weight:600;color:var(--ink2);min-width:55px;flex-shrink:0}
+.of{margin-top:7px;padding-top:7px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.sbadge{font-size:9.5px;font-weight:700;padding:2px 8px;border-radius:100px}
+.sbadge.open{background:var(--blue-bg);color:var(--blue)}
+.sbadge.qualified{background:var(--green-bg);color:#065F46}
+.tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.tag{font-size:9px;font-weight:600;padding:2px 6px;border-radius:100px;background:var(--blue-bg);color:var(--blue)}
+.tag.hot{background:var(--red-bg);color:#991B1B}
+.tag.elig{background:var(--green-bg);color:#065F46}
+
+/* Pipeline stages mini */
+.ps{padding:8px 11px}
+.psrow{display:flex;align-items:center;gap:7px;padding:3px 0}
+.psdot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.psdot.a{background:var(--blue)}.psdot.i{background:var(--border)}
+.psn{font-size:10.5px}.psn.a{font-weight:600;color:var(--ink)}.psn.i{color:var(--ink4)}
+
+/* ===== CRM VIEW ===== */
+.crm-view{padding:20px 28px;max-width:1350px;margin:0 auto}
+.crm-view-grid{display:grid;grid-template-columns:220px 1fr 300px;gap:16px;align-items:start}
+
+/* CRM Sidebar */
+.crm-sidebar{background:var(--ink);border-radius:12px;overflow:hidden;padding-bottom:12px}
+.crm-logo{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:8px}
+.crm-logo-mark{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;color:white;line-height:1}
+.crm-logo-sub{font-size:9px;color:rgba(255,255,255,0.4);margin-top:1px}
+.crm-nav-item{display:flex;align-items:center;gap:9px;padding:8px 16px;font-size:12px;color:rgba(255,255,255,0.5);cursor:pointer;transition:all 0.2s}
+.crm-nav-item:hover{color:rgba(255,255,255,0.8);background:rgba(255,255,255,0.05)}
+.crm-nav-item.active{color:white;background:rgba(255,255,255,0.1)}
+.crm-nav-item .icon{font-size:14px;width:18px;text-align:center}
+.crm-sub-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:rgba(255,255,255,0.25);padding:12px 16px 4px}
+
+/* CRM Main */
+.crm-main{background:var(--surface);border-radius:12px;overflow:hidden;border:1px solid var(--border)}
+.crm-main-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2)}
+.crm-main-title{font-size:14px;font-weight:700;color:var(--ink)}
+.crm-add-btn{background:var(--blue);color:white;border:none;border-radius:7px;padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif}
+.crm-pipeline-tabs{display:flex;gap:0;padding:0 16px;border-bottom:1px solid var(--border);background:var(--surface)}
+.cpt{padding:8px 14px;font-size:11px;font-weight:600;color:var(--ink4);border-bottom:2px solid transparent}
+.cpt.active{color:var(--blue);border-bottom-color:var(--blue)}
+.crm-kanban{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px}
+.kb-col{}
+.kb-col-head{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--ink4);margin-bottom:7px;padding-bottom:6px;border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.kb-col-head.active-col{border-bottom-color:var(--blue);color:var(--blue)}
+.kb-count{font-size:9px;background:var(--surface2);border-radius:100px;padding:1px 6px;color:var(--ink4)}
+.kb-card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:7px;padding:8px 9px;margin-bottom:7px;font-size:11px;cursor:pointer}
+.kb-card.new-card{border-left-color:var(--green);animation:slideIn 0.5s ease forwards;opacity:0}
+@keyframes slideIn{0%{opacity:0;transform:translateY(-10px)}100%{opacity:1;transform:translateY(0)}}
+.kb-card-name{font-weight:600;color:var(--ink);margin-bottom:3px;font-size:11.5px}
+.kb-card-sub{color:var(--ink4);font-size:10px}
+.kb-card-tag{display:inline-block;font-size:9px;font-weight:600;padding:1px 5px;border-radius:100px;margin-top:4px}
+.kb-card-tag.wa{background:#E7F9EE;color:#065F46}
+.kb-card-tag.fb{background:#EBF5FF;color:var(--blue)}
+.kb-empty{border:1.5px dashed var(--border);border-radius:7px;padding:12px 8px;text-align:center;color:var(--ink4);font-size:10px}
+
+/* CRM Contact Detail */
+.crm-detail{background:var(--surface);border-radius:12px;border:1px solid var(--border);overflow:hidden}
+.crm-detail-head{padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;gap:9px}
+.cd-av{width:36px;height:36px;border-radius:50%;background:var(--blue-bg);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.cd-name{font-size:13px;font-weight:600;color:var(--ink)}
+.cd-sub{font-size:10px;color:var(--ink4);margin-top:1px}
+.cd-body{padding:12px 14px}
+.cd-section{margin-bottom:12px}
+.cd-sec-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink4);margin-bottom:7px}
+.cd-row{display:flex;align-items:flex-start;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px}
+.cd-row:last-child{border-bottom:none}
+.cd-label{color:var(--ink4);font-weight:500}
+.cd-val{color:var(--ink);font-weight:500;text-align:right;max-width:55%}
+.cd-val.blue{color:var(--blue)}
+.activity-item{display:flex;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);font-size:11px}
+.activity-item:last-child{border-bottom:none}
+.act-icon{font-size:13px;flex-shrink:0;margin-top:1px}
+.act-text{color:var(--ink2);line-height:1.5}
+.act-time{font-size:9.5px;color:var(--ink4);margin-top:2px}
+
+/* ===== AGENT VIEW ===== */
+.agent-view{padding:20px 28px;max-width:1350px;margin:0 auto}
+.agent-grid{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
+
+/* Agent sidebar */
+.agent-sidebar{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.agent-head{background:var(--ink);padding:12px 14px;display:flex;align-items:center;gap:9px}
+.agent-av{width:34px;height:34px;border-radius:50%;background:#444;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white}
+.agent-info .name{font-size:12px;font-weight:600;color:white}
+.agent-info .role{font-size:10px;color:rgba(255,255,255,0.5)}
+.agent-status{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+.agent-queue-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink4);padding:10px 14px 6px}
+.queue-item{padding:8px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.2s}
+.queue-item:hover{background:var(--surface2)}
+.queue-item.active{background:var(--blue-bg);border-left:3px solid var(--blue)}
+.qi-name{font-size:12px;font-weight:600;color:var(--ink)}
+.qi-sub{font-size:10px;color:var(--ink4);margin-top:1px}
+.qi-badge{display:inline-block;font-size:9px;font-weight:600;padding:1px 6px;border-radius:100px;margin-top:3px}
+.qi-badge.new{background:var(--green-bg);color:#065F46;animation:pulse2 1.5s infinite}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:0.5}}
+.qi-badge.fb{background:var(--blue-bg);color:var(--blue)}
+
+/* Agent main */
+.agent-main{display:flex;flex-direction:column;gap:12px}
+.agent-opp-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;opacity:0;transform:translateY(10px);transition:all 0.5s}
+.agent-opp-card.show{opacity:1;transform:translateY(0)}
+.aoc-head{background:var(--ink);padding:10px 14px;display:flex;align-items:center;gap:8px}
+.aoc-head-title{font-size:13px;font-weight:600;color:white}
+.aoc-badge{font-size:10px;font-weight:600;padding:2px 9px;border-radius:100px;background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(16,185,129,0.3);margin-left:auto;display:flex;align-items:center;gap:5px}
+.aoc-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+.aoc-body{padding:14px}
+.aoc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.aoc-field{background:var(--surface2);border-radius:8px;padding:9px 11px}
+.aoc-fk{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink4);margin-bottom:3px}
+.aoc-fv{font-size:13px;font-weight:600;color:var(--ink)}
+.aoc-fv.highlight{color:var(--blue)}
+.aoc-actions{display:flex;gap:8px;margin-top:12px}
+.aoc-btn{flex:1;padding:9px;border-radius:8px;font-size:12px;font-weight:600;border:none;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all 0.2s}
+.aoc-btn.primary{background:var(--green);color:white}
+.aoc-btn.secondary{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue)}
+.aoc-btn.outline{background:transparent;color:var(--ink3);border:1px solid var(--border)}
+
+/* POPUP NOTIFICATION */
+.popup-notif{position:fixed;top:70px;right:24px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;box-shadow:0 16px 48px rgba(0,0,0,0.15);width:300px;z-index:999;opacity:0;transform:translateX(20px) translateY(-10px);transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);pointer-events:none}
+.popup-notif.show{opacity:1;transform:translateX(0) translateY(0);pointer-events:all}
+.pn-head{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.pn-icon{width:34px;height:34px;border-radius:10px;background:var(--green-bg);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;animation:bounce 0.6s ease}
+@keyframes bounce{0%{transform:scale(0.5)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.pn-title{font-size:12px;font-weight:700;color:var(--ink)}
+.pn-sub{font-size:10.5px;color:var(--ink4);margin-top:1px}
+.pn-close{margin-left:auto;font-size:16px;color:var(--ink4);cursor:pointer;line-height:1}
+.pn-body{background:var(--surface2);border-radius:8px;padding:9px 11px;margin-bottom:10px}
+.pn-row{display:flex;justify-content:space-between;font-size:11px;padding:2px 0}
+.pn-row .pk{color:var(--ink4)}.pn-row .pv{font-weight:600;color:var(--ink)}
+.pn-btns{display:flex;gap:7px}
+.pn-btn{flex:1;padding:7px;border-radius:7px;font-size:11px;font-weight:600;border:none;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif}
+.pn-btn.primary{background:var(--blue);color:white}
+.pn-btn.outline{background:transparent;border:1px solid var(--border);color:var(--ink3)}
+
+/* CONTROLS */
+.controls{max-width:1350px;margin:0 auto;padding:4px 28px 28px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{padding:9px 22px;border-radius:100px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;font-family:'Plus Jakarta Sans',sans-serif}
+.btn-primary{background:var(--ink);color:white}
+.btn-primary:hover:not(:disabled){background:#333}
+.btn-primary:disabled{background:var(--border);color:var(--ink4);cursor:not-allowed}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--ink3)}
+.prog{font-size:11px;color:var(--ink3);margin-left:4px;font-style:italic}
+.scenario{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink3)}
+.toggle{position:relative;width:36px;height:20px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.tsl{position:absolute;inset:0;background:var(--border);border-radius:100px;transition:.3s}
+.tsl:before{content:'';position:absolute;width:14px;height:14px;left:3px;top:3px;background:white;border-radius:50%;transition:.3s}
+.toggle input:checked+.tsl{background:var(--blue)}
+.toggle input:checked+.tsl:before{transform:translateX(16px)}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="brand">Bluethroat Immigration — WhatsApp → CRM <span class="live-badge">Live Demo</span></div>
+  <div class="topbar-right">Eligibility Bot Integration</div>
+</div>
+
+<!-- STAGE BAR -->
+<div class="stages">
+  <div class="stage active" id="st0"><div class="sdot">1</div>Entry</div>
+  <div class="stage" id="st1"><div class="sdot">2</div>Country</div>
+  <div class="stage" id="st2"><div class="sdot">3</div>Education</div>
+  <div class="stage" id="st3"><div class="sdot">4</div>Grades</div>
+  <div class="stage" id="st4"><div class="sdot">5</div>English</div>
+  <div class="stage" id="st5"><div class="sdot">6</div>Budget</div>
+  <div class="stage" id="st6"><div class="sdot">7</div>Intake</div>
+  <div class="stage" id="st7"><div class="sdot">8</div>Age</div>
+  <div class="stage" id="st8"><div class="sdot">9</div>Decision</div>
+  <div class="stage" id="st9"><div class="sdot">10</div>CRM Created</div>
+  <div class="stage" id="st10"><div class="sdot">11</div>Agent Notified</div>
+</div>
+
+<!-- VIEW TABS -->
+<div class="view-tabs">
+  <div class="vtab active" onclick="switchView('bot')" id="tab-bot">💬 WhatsApp Bot</div>
+  <div class="vtab" onclick="switchView('crm')" id="tab-crm">🏢 Front Force CRM</div>
+  <div class="vtab" onclick="switchView('agent')" id="tab-agent">👤 Agent Desk <span class="notif" id="agent-notif">1</span></div>
+</div>
+
+<!-- POPUP NOTIFICATION -->
+<div class="popup-notif" id="popup">
+  <div class="pn-head">
+    <div class="pn-icon">🔔</div>
+    <div>
+      <div class="pn-title">New Lead — WhatsApp Bot</div>
+      <div class="pn-sub">Eligible lead just created in CRM</div>
+    </div>
+    <div class="pn-close" onclick="closePopup()">×</div>
+  </div>
+  <div class="pn-body">
+    <div class="pn-row"><span class="pk">Name</span><span class="pv">Ahmed Khan</span></div>
+    <div class="pn-row"><span class="pk">Country</span><span class="pv">Canada 🇨🇦</span></div>
+    <div class="pn-row"><span class="pk">Education</span><span class="pv">BSc Computer Science</span></div>
+    <div class="pn-row"><span class="pk">Session</span><span class="pv">Sep 2026</span></div>
+    <div class="pn-row"><span class="pk">Status</span><span class="pv" style="color:var(--green)">✅ Eligible</span></div>
+  </div>
+  <div class="pn-btns">
+    <button class="pn-btn primary" onclick="openAgentDesk()">View Lead →</button>
+    <button class="pn-btn outline" onclick="closePopup()">Dismiss</button>
+  </div>
+</div>
+
+<!-- ===== BOT VIEW ===== -->
+<div class="view active" id="view-bot">
+  <div class="bot-layout">
+
+    <!-- WhatsApp -->
+    <div>
+      <div class="ptitle">Customer — WhatsApp</div>
+      <div class="wa-frame">
+        <div class="wa-head">
+          <div class="wa-av">BT</div>
+          <div class="wa-hn"><div class="n">Bluethroat Study Abroad</div><div class="s" id="wa-status">online</div></div>
+        </div>
+        <div class="wa-body" id="wa-body">
+          <div class="typing" id="typing"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- System -->
+    <div class="sys-col">
+      <div class="ptitle">What's happening — Backend System</div>
+
+      <!-- Narration -->
+      <div class="narr" id="narr"></div>
+
+      <!-- Fields card -->
+      <div class="lcard show" id="card-fields">
+        <div class="lhead"><div class="lic blue">📋</div><div><div class="lt">Lead Profile — Live Capture</div><div class="ls">Fields update as customer responds</div></div></div>
+        <div class="lbody">
+          <div class="fgrid">
+            <div class="fi"><div class="fk">Name</div><div class="fv empty" id="f-name">waiting...</div></div>
+            <div class="fi"><div class="fk">Phone</div><div class="fv empty" id="f-phone">waiting...</div></div>
+            <div class="fi"><div class="fk">Country</div><div class="fv empty" id="f-country">waiting...</div></div>
+            <div class="fi"><div class="fk">Education</div><div class="fv empty" id="f-edu">waiting...</div></div>
+            <div class="fi"><div class="fk">Grades</div><div class="fv empty" id="f-grades">waiting...</div></div>
+            <div class="fi"><div class="fk">English</div><div class="fv empty" id="f-english">waiting...</div></div>
+            <div class="fi"><div class="fk">Budget</div><div class="fv empty" id="f-budget">waiting...</div></div>
+            <div class="fi"><div class="fk">Intake</div><div class="fv empty" id="f-intake">waiting...</div></div>
+            <div class="fi"><div class="fk">Age</div><div class="fv empty" id="f-age">waiting...</div></div>
+            <div class="fi"><div class="fk">Source</div><div class="fv" id="f-source">WhatsApp</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contact check -->
+      <div class="lcard" id="card-contact">
+        <div class="lhead"><div class="lic orange">🔍</div><div><div class="lt">Contact Search</div><div class="ls">POST /contacts/search — checking if exists</div></div><div class="lbadge" id="badge-contact"></div></div>
+        <div class="lbody" id="body-contact" style="display:none">
+          <div class="cbox"><span class="cmt">// Searching by phone number...</span>
+<span class="key">"field"</span>: <span class="str">"phone"</span>, <span class="key">"operator"</span>: <span class="str">"eq"</span>
+<span class="key">"value"</span>: <span class="str">"+923001234567"</span></div>
+          <div id="contact-result" style="margin-top:8px;display:none;font-size:11px;background:var(--green-bg);border-left:3px solid var(--green);border-radius:6px;padding:7px 10px;font-family:'IBM Plex Mono',monospace;color:var(--ink2)"></div>
+        </div>
+      </div>
+
+      <!-- Decision -->
+      <div class="lcard" id="card-decision">
+        <div class="lhead"><div class="lic purple">⚡</div><div><div class="lt">Eligibility Decision Engine</div><div class="ls">Evaluating all captured data</div></div><div class="lbadge" id="badge-decision"></div></div>
+        <div class="lbody" id="body-decision" style="display:none">
+          <div class="cbox" id="decision-code"></div>
+          <div class="dec">
+            <div class="dopt yes" id="dec-yes">✅ ELIGIBLE<br><small style="font-weight:400;font-size:10px">→ Push to CRM + notify agent</small></div>
+            <div class="dopt no" id="dec-no">❌ NOT ELIGIBLE<br><small style="font-weight:400;font-size:10px">→ Nurture flow</small></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRM push -->
+      <div class="lcard" id="card-crm-push">
+        <div class="lhead"><div class="lic green">🚀</div><div><div class="lt">CRM Push — Create Opportunity</div><div class="ls">POST /opportunities/ with custom fields</div></div><div class="lbadge" id="badge-crm"></div></div>
+        <div class="lbody" id="body-crm-push" style="display:none">
+          <div class="cbox" id="crm-push-code"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRM mini preview -->
+    <div class="crm-mini">
+      <div class="ptitle">Front Force CRM — Live Preview</div>
+      <div class="crm-frame" id="crm-mini-card">
+        <div class="crm-bar"><div class="dots"><span style="background:#FF5F57"></span><span style="background:#FFBD2E"></span><span style="background:#28C840"></span></div><div class="crm-bar-t">Marketing Pipeline</div></div>
+        <div class="crm-ph">Marketing Pipeline</div>
+        <div style="padding:6px 10px 2px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink4)">New Lead</div>
+        <div class="opp" id="opp-mini">
+          <div class="onn" id="opp-name">Ahmed Khan — Canada Study Visa</div>
+          <div class="or"><span class="ol">Phone</span><span>+923001234567</span></div>
+          <div class="or"><span class="ol">Country</span><span id="opp-country">—</span></div>
+          <div class="or"><span class="ol">Education</span><span id="opp-edu">—</span></div>
+          <div class="or"><span class="ol">Session</span><span id="opp-session">—</span></div>
+          <div class="or"><span class="ol">Institution</span><span id="opp-inst">—</span></div>
+          <div class="or"><span class="ol">Year</span><span id="opp-year">—</span></div>
+          <div class="tags" id="opp-tags"><span class="tag">whatsapp-bot</span></div>
+          <div class="of"><span class="sbadge open" id="opp-stage">New Lead</span><span style="font-size:9.5px;color:var(--ink4)">just now</span></div>
+        </div>
+        <div style="padding:6px 10px 8px;font-size:10px;font-weight:600;color:var(--ink);border-top:1px solid var(--border);margin-top:4px">Pipeline Stages</div>
+        <div class="ps">
+          <div class="psrow"><div class="psdot a" id="ps1"></div><span class="psn a" id="ps1t">New Lead ← current</span></div>
+          <div class="psrow"><div class="psdot i"></div><span class="psn i">Contacted</span></div>
+          <div class="psrow"><div class="psdot i"></div><span class="psn i">Follow Up</span></div>
+          <div class="psrow"><div class="psdot i"></div><span class="psn i">Qualified</span></div>
+          <div class="psrow"><div class="psdot i"></div><span class="psn i">Won</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== CRM VIEW ===== -->
+<div class="view" id="view-crm">
+  <div class="crm-view">
+    <div class="crm-view-grid">
+
+      <!-- Sidebar -->
+      <div class="crm-sidebar">
+        <div class="crm-logo"><div><div class="crm-logo-mark">FRONT<br>FORCE</div><div class="crm-logo-sub">Bluethroat Immigration</div></div></div>
+        <div class="crm-sub-label">Main Menu</div>
+        <div class="crm-nav-item"><span class="icon">🏠</span> Dashboard</div>
+        <div class="crm-nav-item"><span class="icon">💬</span> Conversations</div>
+        <div class="crm-nav-item"><span class="icon">👥</span> Contacts</div>
+        <div class="crm-nav-item active"><span class="icon">🎯</span> Opportunities</div>
+        <div class="crm-nav-item"><span class="icon">📅</span> Calendars</div>
+        <div class="crm-sub-label">Marketing</div>
+        <div class="crm-nav-item"><span class="icon">📢</span> Marketing</div>
+        <div class="crm-nav-item"><span class="icon">⚡</span> Automation</div>
+        <div class="crm-sub-label">Settings</div>
+        <div class="crm-nav-item"><span class="icon">⚙️</span> Settings</div>
+      </div>
+
+      <!-- Main kanban -->
+      <div class="crm-main">
+        <div class="crm-main-head">
+          <div class="crm-main-title">Opportunities</div>
+          <button class="crm-add-btn">+ Add Opportunity</button>
+        </div>
+        <div class="crm-pipeline-tabs">
+          <div class="cpt active">Opportunities</div>
+          <div class="cpt">Pipelines</div>
+          <div class="cpt">Bulk Actions</div>
+        </div>
+        <div style="padding:8px 12px;font-size:11px;color:var(--ink3);background:var(--surface2);border-bottom:1px solid var(--border)">Marketing Pipeline &nbsp;·&nbsp; <span style="color:var(--blue);font-weight:600" id="crm-opp-count">81 opportunities</span></div>
+        <div class="crm-kanban">
+          <div class="kb-col">
+            <div class="kb-col-head active-col">New Lead <span class="kb-count" id="nl-count">1</span></div>
+            <div id="new-lead-col">
+              <div class="kb-card kb-card-existing">
+                <div class="kb-card-name">TestExpertflow</div>
+                <div class="kb-card-sub">New Inquiry</div>
+                <span class="kb-card-tag fb">CRM UI</span>
+              </div>
+            </div>
+          </div>
+          <div class="kb-col">
+            <div class="kb-col-head">Contacted <span class="kb-count">79</span></div>
+            <div class="kb-card"><div class="kb-card-name">Dr Falak</div><div class="kb-card-sub">Canada study</div><span class="kb-card-tag fb">Facebook</span></div>
+            <div class="kb-card"><div class="kb-card-name">Ghulam Ullah</div><div class="kb-card-sub">UK Inquiry</div><span class="kb-card-tag fb">Facebook</span></div>
+            <div class="kb-card"><div class="kb-card-name">M. Zawar Hussain</div><div class="kb-card-sub">Study Visa</div><span class="kb-card-tag fb">Facebook</span></div>
+          </div>
+          <div class="kb-col">
+            <div class="kb-col-head">Follow Up <span class="kb-count">1</span></div>
+            <div class="kb-card"><div class="kb-card-name">Bluethroat Immigration</div><div class="kb-card-sub">Canada study</div><span class="kb-card-tag fb">Facebook</span></div>
+          </div>
+          <div class="kb-col">
+            <div class="kb-col-head">Qualified <span class="kb-count">0</span></div>
+            <div class="kb-empty">No cards</div>
+          </div>
+          <div class="kb-col">
+            <div class="kb-col-head">Proposal Sent <span class="kb-count">0</span></div>
+            <div class="kb-empty">No cards</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contact detail -->
+      <div class="crm-detail" id="crm-detail-panel">
+        <div class="crm-detail-head">
+          <div class="cd-av" id="cd-av">AK</div>
+          <div>
+            <div class="cd-name" id="cd-name">Ahmed Khan</div>
+            <div class="cd-sub" id="cd-sub">New Lead · WhatsApp Bot</div>
+          </div>
+        </div>
+        <div class="cd-body">
+          <div class="cd-section">
+            <div class="cd-sec-title">Contact Info</div>
+            <div class="cd-row"><span class="cd-label">Phone</span><span class="cd-val blue">+923001234567</span></div>
+            <div class="cd-row"><span class="cd-label">Source</span><span class="cd-val">WhatsApp Bot</span></div>
+            <div class="cd-row"><span class="cd-label">Type</span><span class="cd-val">Lead</span></div>
+          </div>
+          <div class="cd-section">
+            <div class="cd-sec-title">Opportunity Fields</div>
+            <div class="cd-row"><span class="cd-label">Country</span><span class="cd-val">Canada 🇨🇦</span></div>
+            <div class="cd-row"><span class="cd-label">Education</span><span class="cd-val">BSc CS</span></div>
+            <div class="cd-row"><span class="cd-label">Session</span><span class="cd-val">Sep 2026</span></div>
+            <div class="cd-row"><span class="cd-label">Institution</span><span class="cd-val">UET Lahore</span></div>
+            <div class="cd-row"><span class="cd-label">Year</span><span class="cd-val">2024</span></div>
+          </div>
+          <div class="cd-section">
+            <div class="cd-sec-title">Activity</div>
+            <div class="activity-item"><span class="act-icon">🎯</span><div><div class="act-text"><b>Opportunity created</b> — Ahmed Khan — Canada Study Visa</div><div class="act-time">just now via WhatsApp Bot</div></div></div>
+            <div class="activity-item"><span class="act-icon">✅</span><div><div class="act-text">Eligibility check <b>passed</b> — all criteria met</div><div class="act-time">just now</div></div></div>
+            <div class="activity-item"><span class="act-icon">💬</span><div><div class="act-text">WhatsApp conversation completed — 8 questions answered</div><div class="act-time">just now</div></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== AGENT VIEW ===== -->
+<div class="view" id="view-agent">
+  <div class="agent-view">
+    <div class="agent-grid">
+
+      <!-- Agent sidebar -->
+      <div class="agent-sidebar">
+        <div class="agent-head">
+          <div class="agent-av">SF</div>
+          <div class="agent-info"><div class="name">Sarah F.</div><div class="role">Immigration Consultant</div></div>
+          <div class="agent-status"></div>
+        </div>
+        <div class="agent-queue-title">My Lead Queue</div>
+        <div class="queue-item active" id="qi-ahmed">
+          <div class="qi-name">Ahmed Khan</div>
+          <div class="qi-sub">Canada Study Visa · Sep 2026</div>
+          <span class="qi-badge new">🔥 New — WhatsApp Bot</span>
+        </div>
+        <div class="queue-item">
+          <div class="qi-name">Dr Falak</div>
+          <div class="qi-sub">Canada study · Contacted</div>
+          <span class="qi-badge fb">Facebook</span>
+        </div>
+        <div class="queue-item">
+          <div class="qi-name">Bluethroat Immigration</div>
+          <div class="qi-sub">Canada study · Follow Up</div>
+          <span class="qi-badge fb">Facebook</span>
+        </div>
+      </div>
+
+      <!-- Agent main -->
+      <div class="agent-main">
+        <div class="agent-opp-card show" id="agent-opp">
+          <div class="aoc-head">
+            <div class="aoc-head-title">Ahmed Khan — Canada Study Visa</div>
+            <div class="aoc-badge">🔥 New WhatsApp Lead</div>
+          </div>
+          <div class="aoc-body">
+            <div style="font-size:12px;color:var(--ink3);margin-bottom:12px;padding:10px 12px;background:var(--green-bg);border-radius:8px;border-left:3px solid var(--green)">
+              ✅ <strong>This lead passed the eligibility check</strong> via the WhatsApp bot. All key criteria were met. The customer is ready to speak with a consultant.
+            </div>
+            <div class="aoc-grid">
+              <div class="aoc-field"><div class="aoc-fk">Preferred Country</div><div class="aoc-fv highlight">Canada 🇨🇦</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Intake Session</div><div class="aoc-fv highlight">Sep 2026</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Last Education</div><div class="aoc-fv">BSc Computer Science</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Institution</div><div class="aoc-fv">UET Lahore</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Year of Completion</div><div class="aoc-fv">2024</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Phone</div><div class="aoc-fv highlight">+923001234567</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Grades</div><div class="aoc-fv">3.2 CGPA (Medium)</div></div>
+              <div class="aoc-field"><div class="aoc-fk">English</div><div class="aoc-fv">IELTS Done ✓</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Budget</div><div class="aoc-fv">8–10L PKR / year</div></div>
+              <div class="aoc-field"><div class="aoc-fk">Age</div><div class="aoc-fv">23 years</div></div>
+            </div>
+            <div style="font-size:11px;color:var(--ink3);margin-bottom:8px;font-weight:600">Bot Conversation Summary:</div>
+            <div style="background:var(--surface2);border-radius:8px;padding:10px 12px;font-size:11.5px;color:var(--ink2);line-height:1.7">
+              Customer messaged via WhatsApp after seeing an ad. Completed the full 8-question eligibility check. Selected <strong>Canada</strong> as preferred destination, confirmed <strong>IELTS</strong> status, and indicated <strong>Sep 2026</strong> as target intake. Budget is within range for Canadian universities. Grades are medium band — eligible for several universities. <strong>Ready for consultant call.</strong>
+            </div>
+            <div class="aoc-actions">
+              <button class="aoc-btn primary">📞 Call Now</button>
+              <button class="aoc-btn secondary">💬 WhatsApp</button>
+              <button class="aoc-btn outline">📝 Add Note</button>
+              <button class="aoc-btn outline">→ Move to Contacted</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <button class="btn btn-primary" id="btn-play" onclick="startDemo()">▶ Play Demo</button>
+  <button class="btn btn-outline" onclick="resetDemo()">↺ Reset</button>
+  <span class="prog" id="prog"></span>
+  <div class="scenario">
+    <span>Ineligible scenario</span>
+    <label class="toggle"><input type="checkbox" id="toggle-bad" onchange="resetDemo()"><span class="tsl"></span></label>
+  </div>
+</div>
+
+<script>
+const ELIGIBLE = ()=>!document.getElementById('toggle-bad').checked;
+const delay = ms=>new Promise(r=>setTimeout(r,ms));
+let autoPlaying=false;
+let currentView='bot';
+
+function switchView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.vtab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('tab-'+v).classList.add('active');
+  currentView=v;
+}
+
+function closePopup(){document.getElementById('popup').classList.remove('show');}
+function openAgentDesk(){closePopup();switchView('agent');}
+
+function setStage(n){
+  for(let i=0;i<=10;i++){
+    const el=document.getElementById('st'+i);
+    if(!el)continue;
+    el.classList.remove('active','done');
+    if(i<n)el.classList.add('done');
+    if(i===n)el.classList.add('active');
+  }
+}
+function showCard(id){const el=document.getElementById(id);if(el)el.classList.add('show');}
+function setBadge(id,t,c){const el=document.getElementById(id);if(el){el.textContent=t;el.className='lbadge '+c;}}
+function showBody(id){const el=document.getElementById(id);if(el)el.style.display='block';}
+function setField(id,v){const el=document.getElementById(id);if(el){el.textContent=v;el.classList.remove('empty');}}
+function setOpp(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+function setNarr(html){
+  const el=document.getElementById('narr');
+  el.innerHTML=html;el.classList.add('show');
+}
+
+function addMsg(type,html){
+  return new Promise(res=>{
+    const body=document.getElementById('wa-body');
+    const typing=document.getElementById('typing');
+    if(type==='bot'){
+      typing.classList.add('show');
+      body.scrollTop=body.scrollHeight;
+      setTimeout(()=>{
+        typing.classList.remove('show');
+        const d=document.createElement('div');
+        d.className='msg bot';
+        d.innerHTML=html+'<div class="mt">✓✓</div>';
+        body.insertBefore(d,typing);
+        setTimeout(()=>d.classList.add('show'),40);
+        body.scrollTop=body.scrollHeight;
+        res();
+      },950);
+    } else {
+      const d=document.createElement('div');
+      d.className='msg in';
+      d.innerHTML=html+'<div class="mt"></div>';
+      body.insertBefore(d,typing);
+      setTimeout(()=>d.classList.add('show'),40);
+      body.scrollTop=body.scrollHeight;
+      res();
+    }
+  });
+}
+
+function addQBtns(opts){
+  return new Promise(res=>{
+    const body=document.getElementById('wa-body');
+    const typing=document.getElementById('typing');
+    const wrap=document.createElement('div');wrap.className='qbtns';
+    opts.forEach(o=>{const b=document.createElement('div');b.className='qb';b.textContent=o;wrap.appendChild(b);});
+    body.insertBefore(wrap,typing);
+    setTimeout(()=>{wrap.querySelectorAll('.qb').forEach((b,i)=>setTimeout(()=>b.classList.add('show'),i*80));res();},200);
+  });
+}
+
+const steps=[
+  // 0 Entry
+  async()=>{
+    setStage(0);
+    setNarr('<strong>Step S0:</strong> Customer clicked your WhatsApp ad and sends a message. The bot detects a new conversation and sends the welcome eligibility message.');
+    await addMsg('bot','👋 This is <b>Bluethroat Study Abroad</b> assistant.<br>I can check your basic eligibility for Canada, UK, Europe, Australia in <b>2 minutes</b>.<br><br>Shall we start your quick eligibility check?');
+    await addQBtns(['✅ Yes, let\'s start','Not now']);
+  },
+  // 1 Country
+  async()=>{
+    setStage(1);
+    setNarr('<strong>Step S1:</strong> Customer agrees to start. The bot asks about preferred country. Customer selects from quick reply buttons. <strong>Field saved:</strong> country_preference = "Canada"');
+    await addMsg('in','✅ Yes, let\'s start');
+    setField('f-name','Ahmed Khan');setField('f-phone','+923001234567');setField('f-source','WhatsApp (Ad)');
+    await delay(300);
+    await addMsg('bot','Great 👍 Which country are you most interested in right now?');
+    await addQBtns(['🇨🇦 Canada','🇬🇧 UK','🇦🇺 Australia','🇪🇺 Europe','Not sure']);
+  },
+  // 2 Education
+  async()=>{
+    setStage(2);
+    setNarr('<strong>Step S2:</strong> Country captured. Bot asks for last completed education as free text. Customer types their degree. <strong>Field saved:</strong> last_education = "BSc Computer Science"');
+    await addMsg('in','🇨🇦 Canada');
+    setField('f-country','Canada 🇨🇦');setOpp('opp-country','Canada 🇨🇦');
+    await addMsg('bot','Got it ✅ What is your <b>last completed education</b>?<br><br><i>Example: FSc, BBA, BCom, BSc, BTech, Masters</i>');
+  },
+  // 3 Grades
+  async()=>{
+    setStage(3);
+    setNarr('<strong>Step S3:</strong> Education captured. Bot asks for grades or CGPA. System will classify this as High / Medium / Low band for the eligibility check. <strong>Field saved:</strong> grades_band');
+    await addMsg('in','BSc Computer Science');
+    setField('f-edu','BSc CS (Bachelors)');setOpp('opp-edu','BSc Computer Science');setOpp('opp-inst','UET Lahore');
+    await addMsg('bot','Thanks. What were your <b>grades</b> in your last completed education?<br><br><i>Send CGPA or percentage. Example: 75%, 3.2/4 CGPA</i>');
+  },
+  // 4 English
+  async()=>{
+    setStage(4);
+    const grades=ELIGIBLE()?'3.2 CGPA':'1.8 CGPA';
+    const band=ELIGIBLE()?'Medium (3.2 CGPA)':'Low (1.8 CGPA)';
+    setNarr(`<strong>Step S4:</strong> Grades captured as "${grades}". System classifies as <strong>${ELIGIBLE()?'MEDIUM — passes threshold':'LOW — fails minimum'}</strong>. Bot now asks English test status.`);
+    await addMsg('in',grades);
+    setField('f-grades',band);
+    await addMsg('bot','How is your <b>English test</b> status?');
+    await addQBtns(['IELTS done','PTE / TOEFL','Duolingo','Not done yet','Not interested']);
+  },
+  // 5 Budget
+  async()=>{
+    setStage(5);
+    const engAns=ELIGIBLE()?'IELTS done':'Not interested';
+    const engVal=ELIGIBLE()?'IELTS ✓':'No test (not willing)';
+    setNarr(`<strong>Step S5:</strong> English status = "${engAns}". <strong>${ELIGIBLE()?'Passes — IELTS confirmed.':'Fails — no English test and not willing.'}</strong> Bot asks about annual tuition budget.`);
+    await addMsg('in',engAns);
+    setField('f-english',engVal);
+    await addMsg('bot','Perfect. What is your <b>approximate annual tuition budget</b>?<br><br><i>Example: 3–4 lakh PKR, 8–10 lakh PKR, 6,000–12,000 USD</i>');
+  },
+  // 6 Intake
+  async()=>{
+    setStage(6);
+    const budAns=ELIGIBLE()?'8 to 10 lakh PKR per year':'2 to 3 lakh PKR per year';
+    const budVal=ELIGIBLE()?'Medium (8–10L PKR)':'Low (2–3L PKR)';
+    setNarr(`<strong>Step S6:</strong> Budget = "${budAns}". System classifies as <strong>${ELIGIBLE()?'MEDIUM — sufficient for Canada.':'LOW — below minimum for Canada/UK/Australia.'}</strong> Bot asks preferred intake.`);
+    await addMsg('in',budAns);
+    setField('f-budget',budVal);
+    await addMsg('bot','When are you planning to <b>start your studies</b>?');
+    await addQBtns(['Jan 2026','May 2026','Sep 2026','Flexible / not sure']);
+  },
+  // 7 Age
+  async()=>{
+    setStage(7);
+    setNarr('<strong>Step S7:</strong> Intake preference captured. System marks intake_clarity = CLEAR. Final question — age is collected for visa eligibility in some countries (age > 32 is a risk factor).');
+    await addMsg('in','Sep 2026');
+    setField('f-intake','Sep 2026');setOpp('opp-session','Sep 2026');setOpp('opp-year','2024');
+    await addMsg('bot','Final quick question 😊 What is your <b>age</b>?<br><small>(Only for eligibility check, not shared publicly.)</small>');
+  },
+  // 8 Decision
+  async()=>{
+    setStage(8);
+    await addMsg('in','23');
+    setField('f-age','23');
+    await addMsg('bot','Thank you, I\'m quickly checking your basic eligibility based on your details… ⏳');
+    await delay(500);
+    setNarr('<strong>Step D1 — Decision Engine:</strong> All 7 fields now evaluated. System checks: grades_band, english_status, budget_band, clarity. Result determines which branch the lead goes to.');
+    showCard('card-decision');showBody('body-decision');setBadge('badge-decision','Checking...','pending');
+    const el=ELIGIBLE();
+    const dc=document.getElementById('decision-code');
+    if(el){
+      dc.innerHTML=`<span class="ok2">✓</span> grades_band    = <span class="str">MEDIUM</span>  (3.2 CGPA ≥ 2.5)
+<span class="ok2">✓</span> english_status = <span class="str">IELTS_DONE</span>
+<span class="ok2">✓</span> budget_band    = <span class="str">MEDIUM</span>  (8–10L PKR ≥ threshold)
+<span class="ok2">✓</span> intake_clarity = <span class="str">CLEAR</span>   (Sep 2026)
+<span class="ok2">✓</span> age            = <span class="num">23</span>      (no visa risk)
+<span class="cmt">──────────────────────────────</span>
+<span class="ok2">→ RESULT: ELIGIBLE — send to consultant</span>`;
+    } else {
+      dc.innerHTML=`<span class="err">✗</span> grades_band    = <span class="str">LOW</span>     (1.8 CGPA < 2.5)
+<span class="err">✗</span> english_status = <span class="str">NO_TEST</span> (not willing)
+<span class="err">✗</span> budget_band    = <span class="str">LOW</span>     (2–3L PKR < threshold)
+<span class="ok2">✓</span> intake_clarity = <span class="str">CLEAR</span>
+<span class="cmt">──────────────────────────────</span>
+<span class="err">→ RESULT: NOT ELIGIBLE (3 issues) — nurture flow</span>`;
+    }
+    await delay(1200);
+    if(el){
+      document.getElementById('dec-yes').classList.add('active');
+      setBadge('badge-decision','✅ ELIGIBLE','ok');
+      await addMsg('bot','✅ <b>Good news!</b> You match the basic eligibility criteria for <b>Canada</b>.<br><br>I\'m connecting you to a Bluethroat consultant who will guide you on exact universities, fees, and next steps.');
+      await delay(300);
+      await addMsg('bot','Connecting you to a consultant now... 👇');
+    } else {
+      document.getElementById('dec-no').classList.add('active');
+      setBadge('badge-decision','❌ NOT ELIGIBLE','hot');
+      await addMsg('bot','Thank you for sharing your details.<br><br>Based on your current profile, you don\'t meet the minimum eligibility for Canada/UK/Australia right now.<br><br>But don\'t worry 😊 <b>Europe (Italy, Hungary, Germany)</b> may still be a great option. Would you like to explore <b>low-cost Europe options?</b>');
+      await addQBtns(['Yes, show Europe options','Maybe later']);
+    }
+  },
+  // 9 CRM Push
+  async()=>{
+    setStage(9);
+    const el=ELIGIBLE();
+    setNarr('<strong>Step E3 — CRM Push:</strong> System now searches for existing contact by phone. If not found, creates a new one. Then creates the opportunity with all captured fields mapped to Front Force CRM custom fields.');
+
+    // Contact check
+    showCard('card-contact');showBody('body-contact');setBadge('badge-contact','Searching...','pending');
+    await delay(900);
+    setBadge('badge-contact','✓ Found','ok');
+    const cr=document.getElementById('contact-result');
+    cr.style.display='block';
+    cr.innerHTML=`<b style="color:var(--green)">✓ Contact Found</b><br>id: "WX10PozJGfBGBuWS9Cnx"<br>name: "Ahmed Khan" · phone: "+923001234567"`;
+    await delay(500);
+
+    // CRM push
+    showCard('card-crm-push');showBody('body-crm-push');setBadge('badge-crm','Pushing...','pending');
+    const stageId=el?'"Qualified Lead"':'"New Lead"';
+    const tagCode=el?`[<span class="str">"Eligible"</span>, <span class="str">"Hot-lead"</span>, <span class="str">"whatsapp-bot"</span>]`:`[<span class="str">"Not-eligible"</span>, <span class="str">"nurture"</span>, <span class="str">"whatsapp-bot"</span>]`;
+    document.getElementById('crm-push-code').innerHTML=`<span class="kw">POST</span> /opportunities/  <span class="cmt">→ 201 Created</span>
+{
+  <span class="key">"name"</span>: <span class="str">"Ahmed Khan — Canada Study Visa"</span>,
+  <span class="key">"contactId"</span>: <span class="str">"WX10PozJGfBGBuWS9Cnx"</span>,
+  <span class="key">"pipelineStageId"</span>: <span class="str">${stageId}</span>,
+  <span class="key">"customFields"</span>: [
+    { <span class="key">"id"</span>: <span class="str">"wPIReApEQS7VSPi75u0x"</span>, <span class="key">"value"</span>: <span class="str">"Canada"</span> },
+    { <span class="key">"id"</span>: <span class="str">"ujJZe1072AQNJ8lTK80G"</span>, <span class="key">"value"</span>: <span class="str">"Sep 2026"</span> },
+    { <span class="key">"id"</span>: <span class="str">"yxRw0oojij5hGRYB4uXy"</span>, <span class="key">"value"</span>: <span class="str">"UET Lahore"</span> },
+    { <span class="key">"id"</span>: <span class="str">"vd8lr3zqVclLP2cCnn9O"</span>, <span class="key">"value"</span>: <span class="str">"2024"</span> }
+  ],
+  <span class="key">"tags"</span>: ${tagCode}
+}`;
+    await delay(1000);
+    setBadge('badge-crm','✓ 201 Created','ok');
+
+    // Update CRM mini
+    showCard('crm-mini-card');
+    await delay(300);
+    setOpp('opp-country','Canada 🇨🇦');setOpp('opp-edu','BSc Computer Science');
+    setOpp('opp-session','Sep 2026');setOpp('opp-inst','UET Lahore');setOpp('opp-year','2024');
+    if(el){
+      document.getElementById('opp-tags').innerHTML='<span class="tag elig">✅ Eligible</span><span class="tag hot">🔥 Hot</span><span class="tag">whatsapp-bot</span>';
+      document.getElementById('opp-stage').textContent='Qualified Lead';
+      document.getElementById('opp-stage').className='sbadge qualified';
+      document.getElementById('ps1t').textContent='Qualified Lead ← current';
+    } else {
+      document.getElementById('opp-tags').innerHTML='<span class="tag" style="background:var(--orange-bg);color:#92400E">Not Eligible</span><span class="tag">nurture</span><span class="tag">whatsapp-bot</span>';
+    }
+    document.getElementById('opp-mini').classList.add('show');
+
+    // Update CRM kanban
+    const nlCol=document.getElementById('new-lead-col');
+    const newCard=document.createElement('div');
+    newCard.className='kb-card new-card';
+    newCard.innerHTML=`<div class="kb-card-name">Ahmed Khan</div><div class="kb-card-sub">Canada Study Visa · Sep 2026</div><span class="kb-card-tag wa">WhatsApp Bot</span>`;
+    nlCol.insertBefore(newCard,nlCol.firstChild);
+    document.getElementById('nl-count').textContent='2';
+    document.getElementById('crm-opp-count').textContent='82 opportunities';
+
+    setStage(10);
+  },
+  // 10 Agent notification
+  async()=>{
+    if(!ELIGIBLE()){
+      setNarr('<strong>Not Eligible — Nurture Flow:</strong> Lead is saved in CRM but NOT sent to consultant. Instead added to automated nurturing sequence: weekly scholarships, budget-friendly country guides, IELTS prep tips.');
+      document.getElementById('btn-play').disabled=true;
+      document.getElementById('btn-play').textContent='✓ Complete';
+      return;
+    }
+    setNarr('<strong>Step — Agent Notified:</strong> Eligible lead is pushed to CRM. Agent receives a real-time popup notification. The full lead profile with all bot-collected data is ready on their desk — no manual data entry needed.');
+    await delay(600);
+    // Show popup
+    document.getElementById('popup').classList.add('show');
+    // Show agent tab notification
+    document.getElementById('agent-notif').classList.add('show');
+    await delay(4000);
+    document.getElementById('btn-play').disabled=true;
+    document.getElementById('btn-play').textContent='✓ Complete';
+    setProg('Demo complete — check CRM tab and Agent Desk tab');
+  }
+];
+
+function setProg(t){document.getElementById('prog').textContent=t;}
+
+async function startDemo(){
+  if(autoPlaying)return;
+  autoPlaying=true;
+  document.getElementById('btn-play').disabled=true;
+  document.getElementById('btn-play').textContent='⏸ Playing...';
+  for(let i=0;i<steps.length;i++){
+    if(!autoPlaying)break;
+    await steps[i]();
+    if(i<steps.length-1)await delay(700);
+  }
+  autoPlaying=false;
+}
+
+function resetDemo(){
+  autoPlaying=false;
+  document.getElementById('wa-body').innerHTML='<div class="typing" id="typing"><span></span><span></span><span></span></div>';
+  document.getElementById('narr').classList.remove('show');
+  ['contact','decision','crm-push'].forEach(id=>{const c=document.getElementById('card-'+id);if(c)c.classList.remove('show');});
+  ['body-contact','body-decision','body-crm-push'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+  ['badge-contact','badge-decision','badge-crm'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent='';el.className='lbadge';}});
+  document.getElementById('dec-yes').classList.remove('active');
+  document.getElementById('dec-no').classList.remove('active');
+  document.getElementById('contact-result').style.display='none';
+  ['name','phone','country','edu','grades','english','budget','intake','age'].forEach(f=>{
+    const el=document.getElementById('f-'+f);if(el){el.textContent='waiting...';el.className='fv empty';}
+  });
+  document.getElementById('f-source').textContent='WhatsApp';
+  ['country','edu','session','inst','year'].forEach(f=>{const el=document.getElementById('opp-'+f);if(el)el.textContent='—';});
+  document.getElementById('opp-tags').innerHTML='<span class="tag">whatsapp-bot</span>';
+  document.getElementById('opp-stage').textContent='New Lead';document.getElementById('opp-stage').className='sbadge open';
+  document.getElementById('opp-mini').classList.remove('show');
+  document.getElementById('crm-mini-card').classList.remove('show');
+  document.getElementById('ps1t').textContent='New Lead ← current';
+  document.getElementById('popup').classList.remove('show');
+  document.getElementById('agent-notif').classList.remove('show');
+  // Remove new kanban card
+  const nc=document.querySelector('.new-card');if(nc)nc.remove();
+  document.getElementById('nl-count').textContent='1';
+  document.getElementById('crm-opp-count').textContent='81 opportunities';
+  setStage(0);
+  document.getElementById('btn-play').disabled=false;
+  document.getElementById('btn-play').textContent='▶ Play Demo';
+  setProg('');
+  switchView('bot');
+}
+</script>
+</body>
+</html>
